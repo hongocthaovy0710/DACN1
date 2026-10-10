@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  collection,
-  doc,
-  getDocs,
-  orderBy,
-  query,
-  updateDoc,
-} from "firebase/firestore";
-import {
   BedDouble,
   Car,
   Check,
@@ -23,7 +15,11 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { db } from "@/services/firebaseConfig";
+import {
+  getAllTrips,
+  updateHotelStatusApi,
+  updateTransportStatusApi,
+} from "./services/api";
 
 const ADMIN_USER = import.meta.env.VITE_ADMIN_USER || "admin";
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || "12345";
@@ -121,7 +117,7 @@ function LoginScreen({ onLogin }) {
           </div>
           <div>
             <strong>Live</strong>
-            <span>Firestore data</span>
+            <span>Backend API</span>
           </div>
         </div>
       </section>
@@ -221,13 +217,10 @@ function App() {
   const loadTrips = async () => {
     setLoading(true);
     try {
-      const tripsQuery = query(collection(db, "trips-ai"), orderBy("id", "desc"));
-      const snapshot = await getDocs(tripsQuery);
-      setTrips(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      const data = await getAllTrips();
+      setTrips(data);
     } catch (error) {
       console.log("Admin load trips error:", error);
-      const snapshot = await getDocs(collection(db, "trips-ai"));
-      setTrips(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
     } finally {
       setLoading(false);
     }
@@ -277,48 +270,41 @@ function App() {
 
   const updateHotelStatus = async (trip, status) => {
     setUpdatingId(`hotel-${trip.id}`);
-    const nextHotel = {
-      ...trip.bookedHotel,
-      status,
-      reviewedAt: new Date().toISOString(),
-      reviewedBy: ADMIN_USER,
-    };
+    try {
+      const nextHotel = await updateHotelStatusApi(trip.id, status, ADMIN_USER);
 
-    await updateDoc(doc(db, "trips-ai", trip.id), {
-      bookedHotel: nextHotel,
-    });
-
-    setTrips((current) =>
-      current.map((item) =>
-        item.id === trip.id ? { ...item, bookedHotel: nextHotel } : item,
-      ),
-    );
-    setUpdatingId("");
+      setTrips((current) =>
+        current.map((item) =>
+          item.id === trip.id ? { ...item, bookedHotel: nextHotel } : item,
+        ),
+      );
+    } catch (error) {
+      console.error("Failed to update hotel status:", error);
+    } finally {
+      setUpdatingId("");
+    }
   };
 
   const updateTransportStatus = async (trip, bookingId, status) => {
     setUpdatingId(`transport-${bookingId}`);
-    const nextBookings = (trip.transportBookings || []).map((booking) =>
-      booking.id === bookingId
-        ? {
-            ...booking,
-            status,
-            reviewedAt: new Date().toISOString(),
-            reviewedBy: ADMIN_USER,
-          }
-        : booking,
-    );
+    try {
+      const nextBookings = await updateTransportStatusApi(
+        trip.id,
+        bookingId,
+        status,
+        ADMIN_USER,
+      );
 
-    await updateDoc(doc(db, "trips-ai", trip.id), {
-      transportBookings: nextBookings,
-    });
-
-    setTrips((current) =>
-      current.map((item) =>
-        item.id === trip.id ? { ...item, transportBookings: nextBookings } : item,
-      ),
-    );
-    setUpdatingId("");
+      setTrips((current) =>
+        current.map((item) =>
+          item.id === trip.id ? { ...item, transportBookings: nextBookings } : item,
+        ),
+      );
+    } catch (error) {
+      console.error("Failed to update transport status:", error);
+    } finally {
+      setUpdatingId("");
+    }
   };
 
   const logout = () => {

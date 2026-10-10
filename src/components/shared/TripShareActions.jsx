@@ -1,7 +1,6 @@
-import { doc, updateDoc } from "firebase/firestore";
 import { Copy, FileDown, Share2 } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { updateTrip } from "@/services/api";
 import { createShareId, formatUsd, getTripDestination } from "@/utils/tripHelpers";
 
 const createPrintableHtml = (trip) => {
@@ -128,15 +127,20 @@ const TripShareActions = ({ trip, tripId, onTripUpdate }) => {
       sharedAt: new Date().toISOString(),
     };
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
-      shareId,
-      shareEnabled: true,
-      sharedAt: nextTrip.sharedAt,
-    });
+    try {
+      await updateTrip(tripId, {
+        shareId,
+        shareEnabled: true,
+        sharedAt: nextTrip.sharedAt,
+      });
 
-    onTripUpdate(nextTrip);
-    await navigator.clipboard.writeText(`${window.location.origin}/shared-trip/${shareId}`);
-    toast.success("Share link copied!");
+      onTripUpdate(nextTrip);
+      await navigator.clipboard.writeText(`${window.location.origin}/shared-trip/${shareId}`);
+      toast.success("Share link copied!");
+    } catch (error) {
+      console.error("Failed to enable share:", error);
+      toast.error("Failed to enable share");
+    }
   };
 
   const copyShareLink = async () => {

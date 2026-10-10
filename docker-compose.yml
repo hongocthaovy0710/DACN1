@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: tripbuddy_backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
+      - GEMINI_API_KEY=AIzaSyDvYawhZtv2OtNItzWuxaabeZhcr6qcUiQ
+      - GEOAPIFY_API_KEY=478576be500e433b85ceab85c963fa47
+      - ADMIN_USER=admin
+      - ADMIN_PASSWORD=12345
+      - FIREBASE_API_KEY=AIzaSyD3pkhFjDPVBu3p6bkR6mtuYGO_mHQJZJ8
+      - FIREBASE_AUTH_DOMAIN=tripbuddy-b8b55.firebaseapp.com
+      - FIREBASE_PROJECT_ID=tripbuddy-b8b55
+      - FIREBASE_STORAGE_BUCKET=tripbuddy-b8b55.firebasestorage.app
+      - FIREBASE_MESSAGING_SENDER_ID=173960925679
+      - FIREBASE_APP_ID=1:173960925679:web:f4a1b6329ab457f877261a

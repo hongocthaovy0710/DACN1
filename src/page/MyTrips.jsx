@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { collection, query, where, getDocs } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
-import { db } from "@/services/firebaseConfig";
+import { getUserTrips } from "@/services/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import MyTripCard from "@/components/shared/MyTripCard";
 
@@ -17,19 +16,9 @@ const MyTrips = () => {
       return;
     }
 
-    const q = query(
-      collection(db, "trips-ai"),
-      where("userEmail", "==", user?.email),
-    );
-
-    getDocs(q)
-      .then((querySnapshot) => {
-        const allTrips = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        setUserTrips(allTrips);
+    getUserTrips(user?.email)
+      .then((trips) => {
+        setUserTrips(trips);
       })
       .catch((error) => {
         console.log("Error fetching userTrips", error);

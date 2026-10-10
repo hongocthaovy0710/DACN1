@@ -1,8 +1,7 @@
-import { doc, updateDoc } from "firebase/firestore";
 import { CheckCircle2, Save, Star } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { updateTrip } from "@/services/api";
 
 const TripCompletionPanel = ({
   trip,
@@ -15,19 +14,24 @@ const TripCompletionPanel = ({
   const [review, setReview] = useState(trip?.tripReview || "");
 
   const saveReview = async () => {
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    const updateData = {
       tripReview: review,
       tripCompletedAt:
         completionPercent === 100 ? new Date().toISOString() : trip?.tripCompletedAt || null,
-    });
+    };
 
-    onTripUpdate({
-      ...trip,
-      tripReview: review,
-      tripCompletedAt:
-        completionPercent === 100 ? new Date().toISOString() : trip?.tripCompletedAt || null,
-    });
-    toast.success("Trip note saved!");
+    try {
+      await updateTrip(tripId, updateData);
+
+      onTripUpdate({
+        ...trip,
+        ...updateData,
+      });
+      toast.success("Trip note saved!");
+    } catch (error) {
+      console.error("Failed to save review:", error);
+      toast.error("Failed to save trip note");
+    }
   };
 
   return (

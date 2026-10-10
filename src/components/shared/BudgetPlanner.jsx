@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { doc, updateDoc } from "firebase/firestore";
 import { Banknote, Save } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { updateTrip } from "@/services/api";
 import {
   estimateHotelNightlyPrice,
   formatUsd,
@@ -64,12 +63,17 @@ const BudgetPlanner = ({ trip, tripId, onTripUpdate, readOnly = false }) => {
       updatedAt: new Date().toISOString(),
     };
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
-      budgetPlan: nextBudget,
-    });
+    try {
+      await updateTrip(tripId, {
+        budgetPlan: nextBudget,
+      });
 
-    onTripUpdate({ ...trip, budgetPlan: nextBudget });
-    toast.success("Budget plan saved!");
+      onTripUpdate({ ...trip, budgetPlan: nextBudget });
+      toast.success("Budget plan saved!");
+    } catch (error) {
+      console.error("Failed to save budget plan:", error);
+      toast.error("Failed to save budget plan");
+    }
   };
 
   return (

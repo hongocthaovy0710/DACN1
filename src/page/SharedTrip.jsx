@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { collection, getDocs, query, where } from "firebase/firestore";
 import { Calendar, Share2 } from "lucide-react";
-import { db } from "@/services/firebaseConfig";
+import { getSharedTrip } from "@/services/api";
 import BudgetPlanner from "@/components/shared/BudgetPlanner";
 import FoodSuggestions from "@/components/shared/FoodSuggestions";
 import Itinerary from "@/components/shared/Itinerary";
@@ -20,22 +19,14 @@ const SharedTrip = () => {
     const fetchSharedTrip = async () => {
       if (!shareId) return navigate("/");
 
-      const q = query(
-        collection(db, "trips-ai"),
-        where("shareId", "==", shareId),
-        where("shareEnabled", "==", true),
-      );
-
-      const querySnapshot = await getDocs(q);
-
-      if (querySnapshot.empty) {
+      try {
+        const tripData = await getSharedTrip(shareId);
+        setTrip(tripData);
+      } catch (error) {
+        console.error("Error loading shared trip:", error);
+      } finally {
         setLoading(false);
-        return;
       }
-
-      const docSnap = querySnapshot.docs[0];
-      setTrip({ id: docSnap.id, ...docSnap.data() });
-      setLoading(false);
     };
 
     fetchSharedTrip();

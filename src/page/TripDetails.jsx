@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { doc, onSnapshot, updateDoc } from "firebase/firestore";
-import { db } from "../services/firebaseConfig";
+import { getTripById, updateTrip } from "@/services/api";
 import { FaArrowLeftLong } from "react-icons/fa6";
 import { Calendar } from "lucide-react";
 import Itinerary from "@/components/shared/Itinerary";
@@ -77,25 +76,31 @@ const TripDetails = () => {
   useEffect(() => {
     if (!tripId) return;
 
-    const docRef = doc(db, "trips-ai", tripId);
-
-    const unsubscribe = onSnapshot(
-      docRef,
-      (docSnap) => {
-        if (docSnap.exists()) {
-          console.log("Document data:", docSnap.data());
-          setTrip(docSnap.data());
-        } else {
-          console.log("No such document!");
-          navigate("/create-trip");
+    let isMounted = true;
+    const fetchTrip = async () => {
+      try {
+        const data = await getTripById(tripId);
+        if (isMounted) {
+          if (data) {
+            setTrip(data);
+          } else {
+            toast.error("Trip not found");
+            navigate("/create-trip");
+          }
         }
-      },
-      (error) => {
-        console.log("Error getting document:", error);
-      },
-    );
+      } catch (error) {
+        console.error("Error fetching trip:", error);
+        if (isMounted) {
+          toast.error("Error loading trip details");
+        }
+      }
+    };
 
-    return unsubscribe;
+    fetchTrip();
+
+    return () => {
+      isMounted = false;
+    };
   }, [tripId, navigate]);
 
   const destination = getTripDestination(trip);
@@ -153,12 +158,14 @@ const TripDetails = () => {
       coordinates: getCoordinates(hotel),
     };
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
-      bookedHotel,
-    });
-
-    setTrip({ ...trip, bookedHotel });
-    toast.success("Hotel request sent. Waiting for admin confirmation!");
+    try {
+      await updateTrip(tripId, { bookedHotel });
+      setTrip({ ...trip, bookedHotel });
+      toast.success("Hotel request sent. Waiting for admin confirmation!");
+    } catch (error) {
+      console.error("Failed to book hotel:", error);
+      toast.error("Failed to send hotel request.");
+    }
   };
 
   const buildFavoritePlace = (activityKey, activity, itinerary) => ({
@@ -189,11 +196,13 @@ const TripDetails = () => {
       );
     }
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
-      favoritePlaces: nextFavorites,
-    });
-
-    setTrip({ ...trip, favoritePlaces: nextFavorites });
+    try {
+      await updateTrip(tripId, { favoritePlaces: nextFavorites });
+      setTrip({ ...trip, favoritePlaces: nextFavorites });
+    } catch (error) {
+      console.error("Failed to update favorite:", error);
+      toast.error("Failed to update favorites.");
+    }
   };
 
   const handleToggleVisited = async (activityKey, activity, itinerary) => {
@@ -210,11 +219,13 @@ const TripDetails = () => {
       };
     }
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
-      visitedPlaces: nextVisited,
-    });
-
-    setTrip({ ...trip, visitedPlaces: nextVisited });
+    try {
+      await updateTrip(tripId, { visitedPlaces: nextVisited });
+      setTrip({ ...trip, visitedPlaces: nextVisited });
+    } catch (error) {
+      console.error("Failed to update visited places:", error);
+      toast.error("Failed to update progress.");
+    }
   };
 
   return (

@@ -1,8 +1,7 @@
-import { collection, getDocs, query, where } from "firebase/firestore";
 import { MapPin, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { db } from "@/services/firebaseConfig";
+import { getUserTrips } from "@/services/api";
 
 const FavoritePlaces = () => {
   const [places, setPlaces] = useState([]);
@@ -16,19 +15,12 @@ const FavoritePlaces = () => {
       return;
     }
 
-    const q = query(
-      collection(db, "trips-ai"),
-      where("userEmail", "==", user?.email),
-    );
-
-    getDocs(q)
-      .then((querySnapshot) => {
-        const allPlaces = querySnapshot.docs.flatMap((docSnap) => {
-          const trip = docSnap.data();
-
+    getUserTrips(user?.email)
+      .then((trips) => {
+        const allPlaces = (trips || []).flatMap((trip) => {
           return Object.values(trip?.favoritePlaces || {}).map((place) => ({
             ...place,
-            tripId: docSnap.id,
+            tripId: trip.id,
             tripName:
               place.tripName ||
               trip?.userSelection?.destination ||

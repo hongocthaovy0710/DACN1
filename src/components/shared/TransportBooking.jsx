@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { doc, updateDoc } from "firebase/firestore";
 import { Car, CheckCircle2, Clock, MapPin, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { updateTrip } from "@/services/api";
 import {
   calculateDistanceKm,
   formatUsd,
@@ -131,21 +130,26 @@ const TransportBooking = ({ trip, tripId, onTripUpdate, readOnly = false }) => {
 
     const nextBookings = [...bookings, newBooking];
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
-      transportBookings: nextBookings,
-    });
+    try {
+      await updateTrip(tripId, {
+        transportBookings: nextBookings,
+      });
 
-    onTripUpdate({ ...trip, transportBookings: nextBookings });
-    setForm({
-      pickupText: "",
-      pickupPlace: null,
-      pickupTime: "",
-      vehicleType: "Car 4 seats",
-      providerName: "Kakao T",
-      paymentStatus: "pay_later",
-    });
-    setPickupSuggestions([]);
-    toast.success("Ride request sent. Waiting for admin confirmation!");
+      onTripUpdate({ ...trip, transportBookings: nextBookings });
+      setForm({
+        pickupText: "",
+        pickupPlace: null,
+        pickupTime: "",
+        vehicleType: "Car 4 seats",
+        providerName: "Kakao T",
+        paymentStatus: "pay_later",
+      });
+      setPickupSuggestions([]);
+      toast.success("Ride request sent. Waiting for admin confirmation!");
+    } catch (error) {
+      console.error("Failed to book ride:", error);
+      toast.error("Failed to send ride request.");
+    }
   };
 
   const getStatusMeta = (status) => {
