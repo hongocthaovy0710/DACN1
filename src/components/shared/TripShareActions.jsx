@@ -1,7 +1,6 @@
-import { doc, updateDoc } from "firebase/firestore";
 import { Copy, FileDown, Share2 } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { tripApi } from "@/services/api";
 import { createShareId, formatUsd, getTripDestination } from "@/utils/tripHelpers";
 
 const createPrintableHtml = (trip) => {
@@ -128,7 +127,7 @@ const TripShareActions = ({ trip, tripId, onTripUpdate }) => {
       sharedAt: new Date().toISOString(),
     };
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    await tripApi.updateTrip(tripId, {
       shareId,
       shareEnabled: true,
       sharedAt: nextTrip.sharedAt,

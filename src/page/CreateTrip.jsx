@@ -4,11 +4,9 @@ import { ArrowRight, Calendar, CheckCircle, Loader2 } from "lucide-react";
 import { BUDGET_OPTIONS, TRAVELER_OPTIONS } from "../assets/data";
 //import { Arrow } from "radix-ui/internal";
 import { toast } from "sonner";
-import { generateTripWithAI } from "@/services/aiModel";
 import LoginDialog from "@/components/shared/LoginDialog";
-import { doc, setDoc } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
-import { db } from "@/services/firebaseConfig";
+import { tripApi } from "@/services/api";
 
 const CreateTrip = () => {
   const GEOAPIFY_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY;
@@ -72,25 +70,22 @@ const CreateTrip = () => {
 
     setLoading(true);
 
-    const DYNAMIC_PROMPT = `Generate a travel plan for Location: ${formData?.destination} for ${formData?.noOfDays} days for a ${formData?.traveler} traveler on ${formData?.budget} budget. Return the result strictly as a single JSON object using camelCase keys, the travel plan with trip note and must feature hotelsOptions array, each hotel with hotelName, hotelAddress, priceRange, imageUrl, rating, description, and a coordinates, alongside an itinerary array of daily plans. Each day must include a dayNumber, theme, and an activities array, where each activity contains activityName, description, imageUrl, ticketPrice, timeRange, timeToTravel and coordinates`;
-
     try {
-      console.log("Calling Gemini...");
+      const parsedUser = JSON.parse(user);
+      console.log("Calling Backend to generate trip...");
 
-      const tripData = await generateTripWithAI(DYNAMIC_PROMPT);
+      const result = await tripApi.generateTrip({
+        ...formData,
+        userEmail: parsedUser?.email || "",
+      });
 
-      console.log("Gemini response:", tripData);
-      console.log("Saving trip to Firestore...");
-
-      await saveToDB(tripData);
-
-      console.log("Trip saved successfully");
+      console.log("Trip generated successfully:", result);
+      toast.success("Trip generated!");
+      navigate(`/trips/${result.tripId}`);
     } catch (error) {
-      setLoading(false);
       console.log("AI Error full:", error);
-      console.log("AI Error message:", error?.message);
-
-      const errorMessage = error?.message || "";
+      const errorMessage =
+        error?.response?.data?.error || error?.message || "";
 
       if (
         errorMessage.includes("429") ||
@@ -104,40 +99,10 @@ const CreateTrip = () => {
       ) {
         toast.error("Gemini đang quá tải, đợi 1-3 phút rồi thử lại nha.");
       } else {
-        toast.error("Generation failed.");
+        toast.error(errorMessage || "Generation failed.");
       }
     } finally {
       setLoading(false);
-    }
-  };
-
-  const saveToDB = async (tripData) => {
-    try {
-      const user = JSON.parse(localStorage.getItem("user"));
-      const docId = Date.now().toString();
-
-      console.log("saveToDB started");
-      console.log("docId:", docId);
-      console.log("user:", user);
-      console.log("tripData before save:", tripData);
-
-      await setDoc(doc(db, "trips-ai", docId), {
-        userSelection: formData,
-        tripData: tripData,
-        userEmail: user?.email || "",
-        id: docId,
-      });
-      setLoading(false);
-      console.log("Trip saved successfully");
-
-      toast.success("Trip generated!");
-
-      navigate(`/trips/${docId}`);
-    } catch (error) {
-      setLoading(false);
-      console.log("Firestore save error:", error);
-      toast.error("Failed to save to database.");
-      throw error;
     }
   };
   if (loading) {

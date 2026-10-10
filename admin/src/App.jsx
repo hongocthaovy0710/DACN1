@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  collection,
-  doc,
-  getDocs,
-  orderBy,
-  query,
-  updateDoc,
-} from "firebase/firestore";
-import {
   BedDouble,
   Car,
   Check,
@@ -23,7 +15,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { db } from "@/services/firebaseConfig";
+import { adminApi } from "@/services/adminApi";
 
 const ADMIN_USER = import.meta.env.VITE_ADMIN_USER || "admin";
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || "12345";
@@ -86,19 +78,20 @@ function LoginScreen({ onLogin }) {
   const [form, setForm] = useState({ username: "admin", password: "" });
   const [error, setError] = useState("");
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setError("");
 
-    if (form.username === ADMIN_USER && form.password === ADMIN_PASSWORD) {
+    try {
+      const res = await adminApi.login(form.username, form.password);
       localStorage.setItem(
         SESSION_KEY,
-        JSON.stringify({ username: form.username, loggedInAt: Date.now() }),
+        JSON.stringify({ username: form.username, token: res.token, loggedInAt: Date.now() }),
       );
       onLogin();
-      return;
+    } catch (err) {
+      setError(err?.response?.data?.error || "The admin username or password is incorrect.");
     }
-
-    setError("The admin username or password is incorrect.");
   };
 
   return (
@@ -221,13 +214,10 @@ function App() {
   const loadTrips = async () => {
     setLoading(true);
     try {
-      const tripsQuery = query(collection(db, "trips-ai"), orderBy("id", "desc"));
-      const snapshot = await getDocs(tripsQuery);
-      setTrips(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      const data = await adminApi.getAllTrips();
+      setTrips(data || []);
     } catch (error) {
       console.log("Admin load trips error:", error);
-      const snapshot = await getDocs(collection(db, "trips-ai"));
-      setTrips(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
     } finally {
       setLoading(false);
     }
@@ -277,48 +267,45 @@ function App() {
 
   const updateHotelStatus = async (trip, status) => {
     setUpdatingId(`hotel-${trip.id}`);
-    const nextHotel = {
-      ...trip.bookedHotel,
-      status,
-      reviewedAt: new Date().toISOString(),
-      reviewedBy: ADMIN_USER,
-    };
+    try {
+      const res = await adminApi.updateHotelStatus(trip.id, status, ADMIN_USER);
+      const nextHotel = res.bookedHotel;
 
-    await updateDoc(doc(db, "trips-ai", trip.id), {
-      bookedHotel: nextHotel,
-    });
-
-    setTrips((current) =>
-      current.map((item) =>
-        item.id === trip.id ? { ...item, bookedHotel: nextHotel } : item,
-      ),
-    );
-    setUpdatingId("");
+      setTrips((current) =>
+        current.map((item) =>
+          item.id === trip.id ? { ...item, bookedHotel: nextHotel } : item,
+        ),
+      );
+    } catch (err) {
+      console.error("Failed to update hotel status", err);
+    } finally {
+      setUpdatingId("");
+    }
   };
 
   const updateTransportStatus = async (trip, bookingId, status) => {
     setUpdatingId(`transport-${bookingId}`);
-    const nextBookings = (trip.transportBookings || []).map((booking) =>
-      booking.id === bookingId
-        ? {
-            ...booking,
-            status,
-            reviewedAt: new Date().toISOString(),
-            reviewedBy: ADMIN_USER,
-          }
-        : booking,
-    );
+    try {
+      const res = await adminApi.updateTransportStatus(
+        trip.id,
+        bookingId,
+        status,
+        ADMIN_USER,
+      );
+      const nextBookings = res.transportBookings;
 
-    await updateDoc(doc(db, "trips-ai", trip.id), {
-      transportBookings: nextBookings,
-    });
-
-    setTrips((current) =>
-      current.map((item) =>
-        item.id === trip.id ? { ...item, transportBookings: nextBookings } : item,
-      ),
-    );
-    setUpdatingId("");
+      setTrips((current) =>
+        current.map((item) =>
+          item.id === trip.id
+            ? { ...item, transportBookings: nextBookings }
+            : item,
+        ),
+      );
+    } catch (err) {
+      console.error("Failed to update transport status", err);
+    } finally {
+      setUpdatingId("");
+    }
   };
 
   const logout = () => {

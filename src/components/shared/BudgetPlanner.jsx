@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { doc, updateDoc } from "firebase/firestore";
 import { Banknote, Save } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { tripApi } from "@/services/api";
 import {
   estimateHotelNightlyPrice,
   formatUsd,
@@ -64,7 +63,7 @@ const BudgetPlanner = ({ trip, tripId, onTripUpdate, readOnly = false }) => {
       updatedAt: new Date().toISOString(),
     };
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    await tripApi.updateTrip(tripId, {
       budgetPlan: nextBudget,
     });
 

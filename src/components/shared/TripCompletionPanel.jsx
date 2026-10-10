@@ -1,8 +1,7 @@
-import { doc, updateDoc } from "firebase/firestore";
 import { CheckCircle2, Save, Star } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { tripApi } from "@/services/api";
 
 const TripCompletionPanel = ({
   trip,
@@ -15,11 +14,13 @@ const TripCompletionPanel = ({
   const [review, setReview] = useState(trip?.tripReview || "");
 
   const saveReview = async () => {
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    const payload = {
       tripReview: review,
       tripCompletedAt:
         completionPercent === 100 ? new Date().toISOString() : trip?.tripCompletedAt || null,
-    });
+    };
+
+    await tripApi.updateTrip(tripId, payload);
 
     onTripUpdate({
       ...trip,

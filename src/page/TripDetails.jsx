@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { doc, onSnapshot, updateDoc } from "firebase/firestore";
-import { db } from "../services/firebaseConfig";
+import { tripApi } from "@/services/api";
 import { FaArrowLeftLong } from "react-icons/fa6";
 import { Calendar } from "lucide-react";
 import Itinerary from "@/components/shared/Itinerary";
@@ -74,28 +73,19 @@ const TripDetails = () => {
     return "/private.png";
   };
 
-  useEffect(() => {
+  const fetchTripDetails = async () => {
     if (!tripId) return;
+    try {
+      const data = await tripApi.getTripById(tripId);
+      setTrip(data);
+    } catch (error) {
+      console.log("Error getting trip:", error);
+      navigate("/create-trip");
+    }
+  };
 
-    const docRef = doc(db, "trips-ai", tripId);
-
-    const unsubscribe = onSnapshot(
-      docRef,
-      (docSnap) => {
-        if (docSnap.exists()) {
-          console.log("Document data:", docSnap.data());
-          setTrip(docSnap.data());
-        } else {
-          console.log("No such document!");
-          navigate("/create-trip");
-        }
-      },
-      (error) => {
-        console.log("Error getting document:", error);
-      },
-    );
-
-    return unsubscribe;
+  useEffect(() => {
+    fetchTripDetails();
   }, [tripId, navigate]);
 
   const destination = getTripDestination(trip);
@@ -153,11 +143,11 @@ const TripDetails = () => {
       coordinates: getCoordinates(hotel),
     };
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    const updated = await tripApi.updateTrip(tripId, {
       bookedHotel,
     });
 
-    setTrip({ ...trip, bookedHotel });
+    setTrip(updated || { ...trip, bookedHotel });
     toast.success("Hotel request sent. Waiting for admin confirmation!");
   };
 
@@ -189,11 +179,11 @@ const TripDetails = () => {
       );
     }
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    const updated = await tripApi.updateTrip(tripId, {
       favoritePlaces: nextFavorites,
     });
 
-    setTrip({ ...trip, favoritePlaces: nextFavorites });
+    setTrip(updated || { ...trip, favoritePlaces: nextFavorites });
   };
 
   const handleToggleVisited = async (activityKey, activity, itinerary) => {
@@ -210,11 +200,11 @@ const TripDetails = () => {
       };
     }
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    const updated = await tripApi.updateTrip(tripId, {
       visitedPlaces: nextVisited,
     });
 
-    setTrip({ ...trip, visitedPlaces: nextVisited });
+    setTrip(updated || { ...trip, visitedPlaces: nextVisited });
   };
 
   return (

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { doc, updateDoc } from "firebase/firestore";
 import { Car, CheckCircle2, Clock, MapPin, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
-import { db } from "@/services/firebaseConfig";
+import { tripApi } from "@/services/api";
 import {
   calculateDistanceKm,
   formatUsd,
@@ -131,7 +130,7 @@ const TransportBooking = ({ trip, tripId, onTripUpdate, readOnly = false }) => {
 
     const nextBookings = [...bookings, newBooking];
 
-    await updateDoc(doc(db, "trips-ai", tripId), {
+    await tripApi.updateTrip(tripId, {
       transportBookings: nextBookings,
     });
 
