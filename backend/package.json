@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "build:admin": "npm --prefix admin run build",
+    "dev:admin": "npm --prefix admin run dev"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

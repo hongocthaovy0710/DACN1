@@ -7,7 +7,7 @@
     "start:backend": "npm --prefix backend start",
     "dev:client": "npm --prefix client run dev",
     "build:client": "npm --prefix client run build",
-    "dev:admin": "npm --prefix admin run dev",
-    "build:admin": "npm --prefix admin run build"
+    "dev:admin": "npm --prefix backend/admin run dev",
+    "build:admin": "npm --prefix backend/admin run build"
   }
 }

@@ -1,34 +1,30 @@
 # TripBuddy Project Structure
 
-Dự án đã được phân tách rõ ràng thành các module độc lập theo mô hình Client-Server.
+Dự án được phân tách thành 2 phần chính: **`client`** (Frontend người dùng) và **`backend`** (Backend Server tích hợp trang Admin).
 
 ```text
 DACN1/
-├── backend/            # Backend REST API Server (Node.js / Express)
+├── backend/            # 🚀 Backend REST API Server + Admin Portal (Port 5000)
+│   ├── admin/          # 🛡️ Source Frontend Admin (Vite + React)
+│   │   ├── dist/       # Bản build tĩnh của Admin
+│   │   ├── src/        # Code giao diện quản trị
+│   │   └── package.json
 │   ├── src/
-│   │   ├── config/     # Cấu hình Firebase Admin SDK
-│   │   ├── controllers/# Xử lý logic API (Trip, Admin)
-│   │   ├── routes/     # Định tuyến API (/api/trips, /api/admin)
+│   │   ├── config/     # Cấu hình Firebase Admin SDK (Firestore)
+│   │   ├── controllers/# API Controllers (tripController, adminController)
+│   │   ├── routes/     # API Routes (/api/trips, /api/admin)
 │   │   ├── services/   # Gemini AI Service
-│   │   └── index.js    # Entrypoint server (Cổng 5000)
-│   ├── .env            # Biến môi trường Backend (API keys, ports)
-│   ├── serviceAccountKey.json # Private key kết nối Firebase Firestore
+│   │   └── index.js    # Express Server (Serve API + /admin UI)
+│   ├── serviceAccountKey.json # Private key kết nối Firestore
+│   ├── .env            # Cấu hình Backend & API Keys
 │   └── package.json
 │
-├── client/             # Frontend Ứng dụng người dùng (React 19 + Vite)
-│   ├── src/            # Mã nguồn giao diện chính
-│   │   ├── services/   # api.js kết nối đến Backend
-│   │   └── ...
-│   ├── .env.local      # Cấu hình API URL, Google Auth, Geoapify
+├── client/             # 💻 Frontend Ứng dụng người dùng (Port 5173)
+│   ├── src/            # Giao diện người dùng
+│   ├── .env.local      # Cấu hình API URL
 │   └── package.json
 │
-├── admin/              # Frontend Quản trị viên (React 19 + Vite)
-│   ├── src/            # Mã nguồn giao diện quản trị
-│   │   ├── services/   # adminApi.js kết nối đến Backend
-│   │   └── ...
-│   └── package.json
-│
-├── package.json        # Workspace Scripts điều phối dự án
+├── package.json        # Root scripts điều phối
 └── README.md
 ```
 
@@ -36,28 +32,28 @@ DACN1/
 
 ## Cách chạy dự án
 
-Từ thư mục gốc `DACN1`, bạn có thể sử dụng các lệnh sau:
+Từ thư mục gốc `DACN1`:
 
-### 1. Chạy Backend Server (Cổng 5000)
+### 1. Chạy Backend (Bao gồm cả API và Admin UI)
 ```bash
 npm run dev:backend
 ```
+* **REST API:** `http://localhost:5000/api`
+* **Admin Portal:** `http://localhost:5000/admin`
 
-### 2. Chạy Frontend Client (Cổng 5173)
+*(Nếu đang phát triển giao diện Admin với HMR Hot-reload: `npm run dev:admin` tại port 5174).*
+
+### 2. Chạy Frontend Client (Người dùng)
 ```bash
 npm run dev:client
 ```
-
-### 3. Chạy Frontend Admin (Cổng 5174)
-```bash
-npm run dev:admin
-```
+* **Client App:** `http://localhost:5173`
 
 ---
 
 ## Build dự án (Deploy EC2 / Production)
 ```bash
-npm run build:client   # Build ra client/dist
-npm run build:admin    # Build ra admin/dist
-npm run start:backend  # Chạy server ở chế độ production
+npm run build:admin    # Build giao diện Admin vào backend/admin/dist
+npm run build:client   # Build giao diện Client vào client/dist
+npm run start:backend  # Chạy Backend (tự động phục vụ cả API và Admin UI)
 ```
