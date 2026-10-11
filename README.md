@@ -1,16 +1,63 @@
-# React + Vite
+# TripBuddy Project Structure
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Dự án đã được phân tách rõ ràng thành các module độc lập theo mô hình Client-Server.
 
-Currently, two official plugins are available:
+```text
+DACN1/
+├── backend/            # Backend REST API Server (Node.js / Express)
+│   ├── src/
+│   │   ├── config/     # Cấu hình Firebase Admin SDK
+│   │   ├── controllers/# Xử lý logic API (Trip, Admin)
+│   │   ├── routes/     # Định tuyến API (/api/trips, /api/admin)
+│   │   ├── services/   # Gemini AI Service
+│   │   └── index.js    # Entrypoint server (Cổng 5000)
+│   ├── .env            # Biến môi trường Backend (API keys, ports)
+│   ├── serviceAccountKey.json # Private key kết nối Firebase Firestore
+│   └── package.json
+│
+├── client/             # Frontend Ứng dụng người dùng (React 19 + Vite)
+│   ├── src/            # Mã nguồn giao diện chính
+│   │   ├── services/   # api.js kết nối đến Backend
+│   │   └── ...
+│   ├── .env.local      # Cấu hình API URL, Google Auth, Geoapify
+│   └── package.json
+│
+├── admin/              # Frontend Quản trị viên (React 19 + Vite)
+│   ├── src/            # Mã nguồn giao diện quản trị
+│   │   ├── services/   # adminApi.js kết nối đến Backend
+│   │   └── ...
+│   └── package.json
+│
+├── package.json        # Workspace Scripts điều phối dự án
+└── README.md
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Cách chạy dự án
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Từ thư mục gốc `DACN1`, bạn có thể sử dụng các lệnh sau:
 
-## Expanding the ESLint configuration
+### 1. Chạy Backend Server (Cổng 5000)
+```bash
+npm run dev:backend
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### 2. Chạy Frontend Client (Cổng 5173)
+```bash
+npm run dev:client
+```
+
+### 3. Chạy Frontend Admin (Cổng 5174)
+```bash
+npm run dev:admin
+```
+
+---
+
+## Build dự án (Deploy EC2 / Production)
+```bash
+npm run build:client   # Build ra client/dist
+npm run build:admin    # Build ra admin/dist
+npm run start:backend  # Chạy server ở chế độ production
+```
