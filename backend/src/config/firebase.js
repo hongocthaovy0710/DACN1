@@ -28,4 +28,14 @@ if (!admin.apps.length) {
 }
 
 export const db = admin.firestore();
+
+export async function verifyFirebaseCredentials() {
+  const credential = admin.app().options.credential;
+  if (!credential) {
+    throw new Error("Firebase Admin credentials are unavailable.");
+  }
+
+  await credential.getAccessToken();
+}
+
 export default admin;

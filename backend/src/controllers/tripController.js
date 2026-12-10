@@ -1,4 +1,4 @@
-import { db } from "../config/firebase.js";
+import { db, verifyFirebaseCredentials } from "../config/firebase.js";
 import { generateTripWithAI } from "../services/geminiService.js";
 
 const TRIPS_COLLECTION = "trips-ai";
@@ -13,6 +13,16 @@ export const generateTrip = async (req, res) => {
 
     if (Number(noOfDays) > 5) {
       return res.status(400).json({ error: "AI can currently generate up to 5 days only." });
+    }
+
+    try {
+      await verifyFirebaseCredentials();
+    } catch (credentialError) {
+      console.error("[Trip] Firebase credentials unavailable:", credentialError);
+      return res.status(503).json({
+        error:
+          "Firebase Admin credentials are unavailable. Add backend/serviceAccountKey.json or configure Application Default Credentials, then restart the backend.",
+      });
     }
 
     const prompt = `Generate a travel plan for Location: ${destination} for ${noOfDays} days for a ${traveler} traveler on ${budget} budget. Return the result strictly as a single JSON object using camelCase keys, the travel plan with trip note and must feature hotelsOptions array, each hotel with hotelName, hotelAddress, priceRange, imageUrl, rating, description, and a coordinates, alongside an itinerary array of daily plans. Each day must include a dayNumber, theme, and an activities array, where each activity contains activityName, description, imageUrl, ticketPrice, timeRange, timeToTravel and coordinates`;

@@ -73,19 +73,20 @@ const TripDetails = () => {
     return "/private.png";
   };
 
-  const fetchTripDetails = async () => {
-    if (!tripId) return;
-    try {
-      const data = await tripApi.getTripById(tripId);
-      setTrip(data);
-    } catch (error) {
-      console.log("Error getting trip:", error);
-      navigate("/create-trip");
-    }
-  };
-
   useEffect(() => {
-    fetchTripDetails();
+    if (!tripId) return;
+
+    const loadTrip = async () => {
+      try {
+        const data = await tripApi.getTripById(tripId);
+        setTrip(data);
+      } catch (error) {
+        console.log("Error getting trip:", error);
+        navigate("/create-trip");
+      }
+    };
+
+    loadTrip();
   }, [tripId, navigate]);
 
   const destination = getTripDestination(trip);

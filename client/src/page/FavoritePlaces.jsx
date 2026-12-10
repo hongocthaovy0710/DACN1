@@ -16,7 +16,6 @@ const FavoritePlaces = () => {
       return;
     }
 
-    setLoading(true);
     tripApi
       .getMyTrips(user.email)
       .then((trips) => {

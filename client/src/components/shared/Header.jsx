@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "../ui/button";
 import LoginDialog from "./LoginDialog";
 import { useState } from "react";
-import { googleLogout } from "@react-oauth/google";
+import { logoutUser } from "@/services/authApi";
 import { useNavigate } from "react-router-dom";
 import {
   DropdownMenu,
@@ -17,12 +17,19 @@ import {
 
 const Header = () => {
   const [openDialog, setOpenDialog] = useState(false);
-  const user = JSON.parse(localStorage.getItem("user"));
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  });
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    googleLogout();
+  const handleLogout = async () => {
+    await logoutUser();
     localStorage.removeItem("user");
+    setUser(null);
     navigate("/");
   };
 
@@ -92,7 +99,11 @@ const Header = () => {
               Login
             </Button>
           )}
-          <LoginDialog open={openDialog} onClose={() => setOpenDialog(false)} />
+          <LoginDialog
+            open={openDialog}
+            onClose={() => setOpenDialog(false)}
+            onLoginSuccess={setUser}
+          />
         </div>
       </div>
     </header>
