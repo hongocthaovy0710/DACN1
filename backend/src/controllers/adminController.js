@@ -1,17 +1,23 @@
 import { db } from "../config/firebase.js";
+import { allowAdminLogin, createAdminSession, credentialsMatch } from "../services/adminSessions.js";
+import { tripError } from "../services/tripPolicy.js";
 
 const TRIPS_COLLECTION = "trips-ai";
 
 export const adminLogin = async (req, res) => {
+  if (!allowAdminLogin(req.ip)) return res.status(429).json({ error: "Too many login attempts. Try again in 15 minutes." });
   const { username, password } = req.body;
-  const expectedUser = process.env.ADMIN_USER || "admin";
-  const expectedPassword = process.env.ADMIN_PASSWORD || "12345";
+  const expectedUser = process.env.ADMIN_USER;
+  const expectedPassword = process.env.ADMIN_PASSWORD;
+  if (!expectedUser || !expectedPassword || expectedPassword.length < 12) {
+    return res.status(503).json({ error: "Configure ADMIN_USER and a strong ADMIN_PASSWORD on the server." });
+  }
 
-  if (username === expectedUser && password === expectedPassword) {
+  if (credentialsMatch(username, expectedUser) && credentialsMatch(password, expectedPassword)) {
     return res.json({
       success: true,
       user: { username, role: "admin" },
-      token: "admin-session-token", // Could be JWT if needed
+      ...createAdminSession(username),
     });
   }
 
@@ -22,7 +28,7 @@ export const getAllTrips = async (req, res) => {
   try {
     let snapshot;
     try {
-      snapshot = await db.collection(TRIPS_COLLECTION).orderBy("id", "desc").get();
+      snapshot = await db.collection(TRIPS_COLLECTION).orderBy("createdAt", "desc").get();
     } catch {
       snapshot = await db.collection(TRIPS_COLLECTION).get();
     }
@@ -42,31 +48,28 @@ export const getAllTrips = async (req, res) => {
 export const updateHotelBookingStatus = async (req, res) => {
   try {
     const { tripId } = req.params;
-    const { status, reviewedBy } = req.body;
+    const { status } = req.body;
+    if (!["confirmed", "rejected"].includes(status)) return res.status(400).json({ error: "Invalid booking status." });
 
     const docRef = db.collection(TRIPS_COLLECTION).doc(tripId);
-    const docSnap = await docRef.get();
-
-    if (!docSnap.exists) {
-      return res.status(404).json({ error: "Trip not found." });
-    }
-
-    const tripData = docSnap.data();
-    if (!tripData.bookedHotel) {
-      return res.status(400).json({ error: "No hotel booking exists on this trip." });
-    }
-
-    const nextHotel = {
-      ...tripData.bookedHotel,
-      status,
-      reviewedAt: new Date().toISOString(),
-      reviewedBy: reviewedBy || process.env.ADMIN_USER || "admin",
-    };
-
-    await docRef.update({ bookedHotel: nextHotel });
+    const nextHotel = await db.runTransaction(async (transaction) => {
+      const docSnap = await transaction.get(docRef);
+      if (!docSnap.exists) throw tripError(404, "Trip not found.");
+      const tripData = docSnap.data();
+      if (!tripData.bookedHotel) throw tripError(400, "No hotel booking exists on this trip.");
+      const booking = {
+        ...tripData.bookedHotel,
+        status,
+        reviewedAt: new Date().toISOString(),
+        reviewedBy: req.admin.username,
+      };
+      transaction.update(docRef, { bookedHotel: booking });
+      return booking;
+    });
 
     return res.json({ success: true, bookedHotel: nextHotel });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     console.error("[Admin] Update hotel status error:", error);
     return res.status(500).json({ error: "Failed to update hotel booking." });
   }
@@ -75,33 +78,32 @@ export const updateHotelBookingStatus = async (req, res) => {
 export const updateTransportBookingStatus = async (req, res) => {
   try {
     const { tripId, bookingId } = req.params;
-    const { status, reviewedBy } = req.body;
+    const { status } = req.body;
+    if (!["confirmed", "rejected"].includes(status)) return res.status(400).json({ error: "Invalid booking status." });
 
     const docRef = db.collection(TRIPS_COLLECTION).doc(tripId);
-    const docSnap = await docRef.get();
-
-    if (!docSnap.exists) {
-      return res.status(404).json({ error: "Trip not found." });
-    }
-
-    const tripData = docSnap.data();
-    const transportBookings = tripData.transportBookings || [];
-
-    const updatedBookings = transportBookings.map((b) =>
-      b.id === bookingId
-        ? {
-            ...b,
-            status,
-            reviewedAt: new Date().toISOString(),
-            reviewedBy: reviewedBy || process.env.ADMIN_USER || "admin",
-          }
-        : b,
-    );
-
-    await docRef.update({ transportBookings: updatedBookings });
+    const updatedBookings = await db.runTransaction(async (transaction) => {
+      const docSnap = await transaction.get(docRef);
+      if (!docSnap.exists) throw tripError(404, "Trip not found.");
+      const transportBookings = docSnap.data().transportBookings || [];
+      if (!transportBookings.some((booking) => booking.id === bookingId)) throw tripError(404, "Booking not found.");
+      const bookings = transportBookings.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              status,
+              reviewedAt: new Date().toISOString(),
+              reviewedBy: req.admin.username,
+            }
+          : b,
+      );
+      transaction.update(docRef, { transportBookings: bookings });
+      return bookings;
+    });
 
     return res.json({ success: true, transportBookings: updatedBookings });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     console.error("[Admin] Update transport status error:", error);
     return res.status(500).json({ error: "Failed to update transport booking." });
   }

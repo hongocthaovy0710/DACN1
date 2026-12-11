@@ -1,18 +1,24 @@
 import { db } from "../config/firebase.js";
 import { generateTripWithAI } from "../services/geminiService.js";
+import { randomUUID } from "node:crypto";
+import { buildTripUpdate, ownsTrip, publicTrip, tripError } from "../services/tripPolicy.js";
 
 const TRIPS_COLLECTION = "trips-ai";
 
 export const generateTrip = async (req, res) => {
   try {
-    const { destination, noOfDays, traveler, budget, userEmail } = req.body;
+    const { destination, noOfDays, traveler, budget } = req.body;
 
     if (!destination || !noOfDays || !traveler || !budget) {
       return res.status(400).json({ error: "Missing required trip parameters." });
     }
 
-    if (Number(noOfDays) > 5) {
-      return res.status(400).json({ error: "AI can currently generate up to 5 days only." });
+    if (!["string", "number"].includes(typeof noOfDays) ||
+        !Number.isInteger(Number(noOfDays)) || Number(noOfDays) < 1 || Number(noOfDays) > 5 ||
+        typeof destination !== "string" || !destination.trim() || destination.length > 300 ||
+        !["Solo", "Couple", "Family", "Friends"].includes(traveler) ||
+        !["Budget", "Moderate", "Luxury"].includes(budget)) {
+      return res.status(400).json({ error: "Choose a destination, 1–5 whole days, traveler and budget." });
     }
 
     const prompt = `Generate a travel plan for Location: ${destination} for ${noOfDays} days for a ${traveler} traveler on ${budget} budget. Return the result strictly as a single JSON object using camelCase keys, the travel plan with trip note and must feature hotelsOptions array, each hotel with hotelName, hotelAddress, priceRange, imageUrl, rating, description, and a coordinates, alongside an itinerary array of daily plans. Each day must include a dayNumber, theme, and an activities array, where each activity contains activityName, description, imageUrl, ticketPrice, timeRange, timeToTravel and coordinates`;
@@ -20,10 +26,11 @@ export const generateTrip = async (req, res) => {
     console.log(`[Trip] Generating plan for ${destination} (${noOfDays} days)`);
     const tripData = await generateTripWithAI(prompt);
 
-    const docId = Date.now().toString();
+    const docId = randomUUID();
     const newTrip = {
       id: docId,
-      userEmail: userEmail || "",
+      userId: req.user.uid,
+      userEmail: req.user.email,
       userSelection: {
         destination,
         noOfDays,
@@ -42,17 +49,13 @@ export const generateTrip = async (req, res) => {
     console.error("[Trip] Generate error:", error);
     return res.status(500).json({
       error: "Failed to generate trip.",
-      details: error.message || error,
     });
   }
 };
 
 export const getMyTrips = async (req, res) => {
   try {
-    const { email } = req.query;
-    if (!email) {
-      return res.status(400).json({ error: "Email query param is required." });
-    }
+    const email = req.user.email;
 
     const snapshot = await db
       .collection(TRIPS_COLLECTION)
@@ -62,7 +65,7 @@ export const getMyTrips = async (req, res) => {
     const trips = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
-    }));
+    })).filter((trip) => ownsTrip(trip, req.user));
 
     return res.json({ success: true, trips });
   } catch (error) {
@@ -78,6 +81,10 @@ export const getTripById = async (req, res) => {
 
     if (!docSnap.exists) {
       return res.status(404).json({ error: "Trip not found." });
+    }
+
+    if (!ownsTrip(docSnap.data(), req.user)) {
+      return res.status(403).json({ error: "You do not own this trip." });
     }
 
     return res.json({ success: true, trip: { id: docSnap.id, ...docSnap.data() } });
@@ -102,7 +109,7 @@ export const getSharedTrip = async (req, res) => {
     }
 
     const docSnap = snapshot.docs[0];
-    return res.json({ success: true, trip: { id: docSnap.id, ...docSnap.data() } });
+    return res.json({ success: true, trip: publicTrip(docSnap.data()) });
   } catch (error) {
     console.error("[Trip] Get shared trip error:", error);
     return res.status(500).json({ error: "Failed to fetch shared trip." });
@@ -112,16 +119,13 @@ export const getSharedTrip = async (req, res) => {
 export const updateTrip = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
-
     const docRef = db.collection(TRIPS_COLLECTION).doc(id);
-    const docSnap = await docRef.get();
-
-    if (!docSnap.exists) {
-      return res.status(404).json({ error: "Trip not found." });
-    }
-
-    await docRef.update(updateData);
+    await db.runTransaction(async (transaction) => {
+      const docSnap = await transaction.get(docRef);
+      if (!docSnap.exists) throw tripError(404, "Trip not found.");
+      if (!ownsTrip(docSnap.data(), req.user)) throw tripError(403, "You do not own this trip.");
+      transaction.update(docRef, buildTripUpdate(req.body, docSnap.data()));
+    });
     const updatedSnap = await docRef.get();
 
     return res.json({
@@ -129,6 +133,7 @@ export const updateTrip = async (req, res) => {
       trip: { id: updatedSnap.id, ...updatedSnap.data() },
     });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     console.error("[Trip] Update trip error:", error);
     return res.status(500).json({ error: "Failed to update trip." });
   }
@@ -137,9 +142,16 @@ export const updateTrip = async (req, res) => {
 export const deleteTrip = async (req, res) => {
   try {
     const { id } = req.params;
-    await db.collection(TRIPS_COLLECTION).doc(id).delete();
+    const docRef = db.collection(TRIPS_COLLECTION).doc(id);
+    await db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(docRef);
+      if (!snapshot.exists) throw tripError(404, "Trip not found.");
+      if (!ownsTrip(snapshot.data(), req.user)) throw tripError(403, "You do not own this trip.");
+      transaction.delete(docRef);
+    });
     return res.json({ success: true, message: "Trip deleted successfully." });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     console.error("[Trip] Delete trip error:", error);
     return res.status(500).json({ error: "Failed to delete trip." });
   }

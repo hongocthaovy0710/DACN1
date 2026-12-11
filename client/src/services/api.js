@@ -1,12 +1,34 @@
 import axios from "axios";
+import { auth } from "./firebaseConfig";
+import { toast } from "sonner";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
+});
+
+api.interceptors.request.use(async (config) => {
+  if (config.url.startsWith("/trips/share/")) return config;
+  await auth.authStateReady();
+  if (!auth.currentUser) {
+    localStorage.removeItem("user");
+    toast.error("Please sign in again to continue.");
+    throw new Error("Please sign in again.");
+  }
+  config.headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
+  return config;
+});
+
+api.interceptors.response.use((response) => response, (error) => {
+  if (error.response?.status === 401) {
+    localStorage.removeItem("user");
+    toast.error("Session expired. Please sign in again.");
+  }
+  return Promise.reject(error);
 });
 
 export const tripApi = {

@@ -1,12 +1,12 @@
 import { Route, Routes } from "react-router-dom";
-import Header from "./components/shared/Header";
-import Home from "./page/Home";
-import CreateTrip from "./page/CreateTrip";
-import TripDetails from "./page/TripDetails";
+import Header from "@/components/layout/Header";
+import Home from "@/pages/Home";
+import CreateTrip from "@/pages/CreateTrip";
+import TripDetails from "@/pages/TripDetails";
 import { Toaster } from "sonner";
-import MyTrips from "./page/MyTrips";
-import SharedTrip from "./page/SharedTrip";
-import FavoritePlaces from "./page/FavoritePlaces";
+import MyTrips from "@/pages/MyTrips";
+import SharedTrip from "@/pages/SharedTrip";
+import FavoritePlaces from "@/pages/FavoritePlaces";
 
 const App = () => {
   return (

@@ -3,11 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
+    "test": "npm --prefix client test && npm --prefix backend test",
     "dev:backend": "npm --prefix backend run dev",
     "start:backend": "npm --prefix backend start",
     "dev:client": "npm --prefix client run dev",
     "build:client": "npm --prefix client run build",
     "dev:admin": "npm --prefix backend/admin run dev",
-    "build:admin": "npm --prefix backend/admin run build"
+    "build:admin": "npm --prefix backend/admin run build",
+    "lint": "npm --prefix client run lint"
   }
 }

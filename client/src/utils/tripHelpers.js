@@ -20,7 +20,10 @@ export const getTripTravelerCount = (trip) => {
   return 1;
 };
 
-export const getTodayDateInput = () => new Date().toISOString().slice(0, 10);
+const localDateInput = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+export const getTodayDateInput = () => localDateInput(new Date());
 
 export const getNowDateTimeInput = () => {
   const now = new Date();
@@ -35,7 +38,7 @@ export const addDaysToDateInput = (dateInput, days) => {
   const date = new Date(`${dateInput}T00:00:00`);
   date.setDate(date.getDate() + Number(days || 0));
 
-  return date.toISOString().slice(0, 10);
+  return localDateInput(date);
 };
 
 export const getActivityKey = (dayNumber, activityName) =>
@@ -119,40 +122,9 @@ export const estimateHotelNightlyPrice = (hotel, budget = "Moderate") => {
   return 65;
 };
 
-export const estimateActivityCost = (trip) =>
-  (trip?.tripData?.travelPlan?.itinerary || []).reduce((sum, day) => {
-    const dayTotal = (day.activities || []).reduce((activitySum, activity) => {
-      const priceText = String(activity?.ticketPrice || "").toLowerCase();
-
-      if (priceText.includes("free")) return activitySum;
-
-      const values = priceText
-        .replace(/,/g, "")
-        .match(/\d+/g)
-        ?.map((value) => Number(value))
-        .filter(Boolean);
-
-      if (!values?.length) return activitySum;
-
-      const average = values.reduce((total, value) => total + value, 0) / values.length;
-      const isVnd =
-        priceText.includes("vnd") ||
-        priceText.includes("₫") ||
-        priceText.includes("đ") ||
-        average > 10000;
-
-      return activitySum + (isVnd ? average / 25000 : average);
-    }, 0);
-
-    return sum + dayTotal;
-  }, 0);
-
 export const formatUsd = (value) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 2,
   }).format(Number(value || 0));
-
-export const createShareId = () =>
-  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

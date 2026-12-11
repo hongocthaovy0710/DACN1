@@ -11,6 +11,11 @@ const __dirname = path.dirname(__filename);
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   cacheDir: "node_modules/.vite-user",
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { "/api": "http://localhost:5000" },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

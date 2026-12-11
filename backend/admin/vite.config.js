@@ -10,6 +10,9 @@ export default defineConfig({
   base: "/admin/",
   plugins: [react()],
   cacheDir: "node_modules/.vite-admin",
+  server: {
+    proxy: { "/api": "http://localhost:5000" },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

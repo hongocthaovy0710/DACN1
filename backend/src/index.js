@@ -39,7 +39,8 @@ app.get(["/admin", "/admin/*"], (req, res) => {
 // Error Handling Middleware
 app.use((err, req, res, next) => {
   console.error("[Server Error]", err);
-  res.status(500).json({ error: "Internal Server Error", message: err.message });
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  res.status(status).json({ error: status === 500 ? "Internal Server Error" : "Invalid request." });
 });
 
 app.listen(PORT, () => {
