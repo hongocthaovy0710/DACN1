@@ -56,3 +56,9 @@ jobs:
 
       - name: Build Admin
         run: npm run build:admin
+
+      - name: Build Backend Docker Image
+        run: docker build -t tripbuddy-backend:ci ./backend
+
+      - name: Build Client Docker Image
+        run: docker build -t tripbuddy-client:ci ./client
