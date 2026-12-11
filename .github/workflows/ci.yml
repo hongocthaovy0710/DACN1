@@ -1,0 +1,58 @@
+
+name: TripBuddy CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Test and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.15.0'
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            client/package-lock.json
+            backend/admin/package-lock.json
+
+      - name: Install Backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Install Client dependencies
+        run: npm ci --prefix client
+
+      - name: Install Admin dependencies
+        run: npm ci --prefix backend/admin
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build Client
+        run: npm run build:client
+
+      - name: Build Admin
+        run: npm run build:admin
